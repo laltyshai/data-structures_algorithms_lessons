@@ -1,10 +1,9 @@
+
 def interpolation(ar, x):
-    # ar must be sorted
     low = 0
     high = len(ar) - 1
 
     while low <= high and ar[low] <= x <= ar[high]:
-        # all values in this range are equal -> avoid dividing by zero
         if ar[high] == ar[low]:
             return low if ar[low] == x else None
 
@@ -22,6 +21,19 @@ def interpolation(ar, x):
 
 
 ar = [1, 3, 4, 5, 5, 6, 7, 10, 12, 15]
+# x=6
+#lo=0, high=9
+# pos = 0 + (6-1)*(9)//14
+# pos = 45//14 = 3
+
+# low = 1, high=9
+# pos = 1+(6-3)*8//12
+# pos=1+2=3
+
+# low = 2, high=9
+# pos = 2+4*7/11
+# pos = 4
+
 
 print(interpolation(ar, 1))   # 0
 print(interpolation(ar, 7))   # 6
