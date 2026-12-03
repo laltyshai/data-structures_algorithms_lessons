@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page Title</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fdf3f8;
+    --grad: linear-gradient(135deg, #fde8f1 0%, #f3ecfa 50%, #eceefa 100%);
+    --panel: #fffcfe;
+    --text: #4b4166;
+    --ink: #3b3352;
+    --muted: #8a82a6;
+    --border: #eadff2;
+    --accent: #ba98d1;        /* purple: current node */
+    --accent-soft: #f1e8f8;
+    --done: #eba3c3;          /* pastel pink: recorded in t */
+    --done-soft: #fde7f0;
+    --queue: #999cd1;         /* periwinkle: waiting in q */
+    --queue-soft: #ebecf8;
+    --bad: #bcb3cc;           /* never reached */
+    --bad-soft: #f3f0f7;
+    --bad-text: #c2739b;
+    --edge: #c8bfe2;
+    --edge-faint: #ede9f6;
+    --code-bg: #fbf6fc;
+    --code-hl: #fde7f0;
+    --btn: linear-gradient(135deg, #f4b9d3, #ba98d1 55%, #999cd1);
+    --shadow: 0 8px 24px rgba(168, 153, 209, .18);
+    --deco: .6;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; background: var(--grad) fixed; color: var(--text);
+    font: 15px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, -apple-system, sans-serif;
+  }
+
+  /* floating decorations */
+  .deco { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .deco span {
+    position: absolute; opacity: var(--deco); user-select: none;
+    animation: float 7s ease-in-out infinite alternate;
+  }
+  .deco .p { color: var(--done); } .deco .u { color: var(--accent); } .deco .b { color: #a899d1; }
+  @keyframes float {
+    from { transform: translateY(0) rotate(-8deg); }
+    to   { transform: translateY(-18px) rotate(8deg); }
+  }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .deco span, .twinkle { animation: none !important; } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 24px 16px 40px; }
+  header { text-align: center; margin-bottom: 18px; }
+  h1 {
+    font-size: 26px; margin: 0 0 4px; letter-spacing: .01em;
+    background: linear-gradient(90deg, var(--done), var(--accent), var(--queue));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h1 .g { color: var(--done); -webkit-text-fill-color: var(--done); }
+  h1 .g2 { color: var(--queue); -webkit-text-fill-color: var(--queue); }
+  .twinkle { display: inline-block; animation: twinkle 2.4s ease-in-out infinite; }
+  .sub { color: var(--muted); margin: 0; font-size: 14px; }
+  .divider { color: var(--done); letter-spacing: .5em; font-size: 12px; margin: 8px 0 0; opacity: .8; }
+
+  .panel {
+    position: relative; background: var(--panel); border: 2px solid var(--border);
+    border-radius: 22px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .panel::after {
+    content: attr(data-deco); position: absolute; top: 10px; right: 14px;
+    font-size: 14px; color: var(--done); opacity: .7;
+  }
+  .panel h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--accent); margin: 0 0 10px; font-weight: 700;
+  }
+  .panel h2 .ic { color: var(--done); margin-right: 4px; }
+  .setup { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  select, input, button {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--border); border-radius: 999px; padding: 6px 14px;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type=text] { font-family: ui-monospace, Menlo, monospace; font-size: 13px; width: min(340px, 80vw); }
+  input[type=number] { width: 70px; }
+  button { cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+  button:hover { border-color: var(--done); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(186, 152, 209, .3); }
+  button:active { transform: translateY(0); }
+  button.primary { background: var(--btn); color: var(--ink); border-color: transparent; font-weight: 700; }
+  .err { color: var(--bad-text); font-size: 13px; width: 100%; min-height: 1em; margin: 0; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .controls input[type=range] { flex: 1; min-width: 120px; padding: 0; border: none; accent-color: var(--done); }
+  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #f4d3e3, #e3d6f0, #d9dbf2); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #f4d3e3, #e3d6f0, #d9dbf2); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 2px 6px rgba(186, 152, 209, .45); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+
+  .msg { font-size: 15px; min-height: 3em; margin: 0; }
+  .msg b { font-weight: 700; color: #8d6aad; }
+  .result-ok { color: var(--done); font-weight: 700; }
+  .result-ok::before { content: "♡ "; }
+  .result-bad { color: var(--bad-text); font-weight: 700; }
+
+  pre.code {
+    margin: 0; background: var(--code-bg); border-radius: 14px; padding: 10px 0;
+    font: 13px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; border: 1px dashed var(--border);
+  }
+  .ln { display: block; padding: 0 12px; white-space: pre; border-left: 4px solid transparent; }
+  .ln .no { color: var(--muted); display: inline-block; width: 2.2em; user-select: none; }
+  .ln.on { background: var(--code-hl); border-left-color: var(--done); }
+  .ln.on .no::before { content: "♥"; color: var(--done); position: absolute; margin-left: -1.1em; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+  .chip {
+    font: 13px ui-monospace, Menlo, monospace; padding: 3px 10px; border-radius: 999px;
+    background: var(--queue-soft); border: 2px solid var(--queue); color: var(--text);
+  }
+  .chip.top { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+  .chip.top::before { content: "✦ "; color: var(--accent); }
+  .chip.done { background: var(--done-soft); border-color: var(--done); }
+  .chip.done::before { content: "♥ "; color: var(--done); }
+  .chip.popped { background: var(--accent-soft); border-color: var(--accent); }
+  .chip.skip { background: var(--bad-soft); border-color: var(--bad); text-decoration: line-through; }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .label { font-size: 12px; color: var(--muted); min-width: 70px; font-weight: 600; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  footer .h { color: var(--done); }
+</style>
+</head>
+<body>
+<div class="deco" aria-hidden="true"><span class="p" style="top:4%;left:6%;font-size:22px;animation-delay:-0s">♡</span><span class="u" style="top:12%;left:88%;font-size:26px;animation-delay:-1.2s">✿</span><span class="b" style="top:30%;left:4%;font-size:30px;animation-delay:-2.1s">☁</span><span class="u" style="top:22%;left:94%;font-size:16px;animation-delay:-0.6s">✦</span><span class="p" style="top:48%;left:92%;font-size:18px;animation-delay:-1.8s">♥</span><span class="b" style="top:60%;left:3%;font-size:22px;animation-delay:-0.3s">⋆</span><span class="p" style="top:78%;left:7%;font-size:24px;animation-delay:-2.6s">✿</span><span class="u" style="top:88%;left:90%;font-size:20px;animation-delay:-1.1s">☆</span><span class="b" style="top:94%;left:40%;font-size:18px;animation-delay:-3s">♡</span><span class="p" style="top:8%;left:52%;font-size:16px;animation-delay:-2.2s">✧</span><span class="u" style="top:70%;left:96%;font-size:28px;animation-delay:-0.9s">☁</span><span class="u" style="top:40%;left:2%;font-size:14px;animation-delay:-1.5s">♥</span></div>
+<div class="wrap">
+  <header>
+    <h1><span class="g twinkle">✿</span> Page Title <span class="g2 twinkle">♡</span></h1>
+    <p class="sub">One short line about what this page does</p>
+    <p class="divider" aria-hidden="true">♡ ✦ ☁ ✦ ♡</p>
+  </header>
+
+  <div class="panel setup" data-deco="✿">
+    <label class="field">Option <select><option>First</option></select></label>
+    <label class="field">Input <input type="text" value="[1, 2, 3]"></label>
+    <button class="primary">Run</button>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel" data-deco="☁ ✦">
+        <h2><span class="ic">♡</span>Main view</h2>
+        <p class="msg">Main content goes here. <b>Bold words</b> use deeper lavender.</p>
+        <div class="controls">
+          <button>◀</button><button class="primary">▶ Play</button><button>▶</button>
+          <input type="range" min="0" max="10" value="4">
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel" data-deco="⋆">
+        <h2><span class="ic">✿</span>Code</h2>
+        <pre class="code"><span class="ln"><span class="no">1</span>x = 1</span><span class="ln on"><span class="no">2</span>y = x + 1</span></pre>
+      </div>
+      <div class="panel" data-deco="♡">
+        <h2><span class="ic">☁</span>State</h2>
+        <div class="row"><span class="label">queue</span><div class="chips">
+          <span class="chip top">(0, 1)</span><span class="chip">(4, 2)</span></div></div>
+        <div class="row" style="margin-top:8px"><span class="label">done</span><div class="chips">
+          <span class="chip done">1: 0</span><span class="chip popped">current</span><span class="chip skip">skipped</span></div></div>
+      </div>
+    </div>
+  </div>
+  <footer>made with <span class="h">♥</span></footer>
+</div>
+</body>
+</html>
