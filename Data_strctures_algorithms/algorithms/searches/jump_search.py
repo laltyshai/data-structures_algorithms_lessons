@@ -1,8 +1,12 @@
-ar =[i for i in range(100)]
+from random import randint
 
+ar =[randint(1,10) for _ in range(10)]
+ar.sort()
+import math
 
-def jump(ar, x , jump):
-    a=[]
+def jump(ar, x ):
+    a=0
+    jump = int(math.sqrt(len(ar)))
     for i in range(0,len(ar),jump):
         if ar[i]==x:
             return i
@@ -12,14 +16,17 @@ def jump(ar, x , jump):
                     return j
             return None
         else:
-            a=i
+            a=i+1
+    for j in range(a, len(ar)):
+            if ar[j] == x:
+                return j
     return None
 import time
 
 start = time.time()
 
-
-print(jump(ar, 7, 20))
+print(ar)
+print(jump(ar, 7))
 
 
 time.sleep(1)
