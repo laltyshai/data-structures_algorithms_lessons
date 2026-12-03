@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Points Simulator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fdf3f8;
+    --grad: linear-gradient(135deg, #fde8f1 0%, #f3ecfa 50%, #eceefa 100%);
+    --panel: #fffcfe;
+    --text: #4b4166;
+    --ink: #3b3352;
+    --muted: #8a82a6;
+    --border: #eadff2;
+    --accent: #ba98d1;        /* purple: current node */
+    --accent-soft: #f1e8f8;
+    --done: #eba3c3;          /* pastel pink: recorded in t */
+    --done-soft: #fde7f0;
+    --queue: #999cd1;         /* periwinkle: waiting in q */
+    --queue-soft: #ebecf8;
+    --bad: #bcb3cc;           /* never reached */
+    --bad-soft: #f3f0f7;
+    --bad-text: #c2739b;
+    --edge: #c8bfe2;
+    --edge-faint: #ede9f6;
+    --code-bg: #fbf6fc;
+    --code-hl: #fde7f0;
+    --btn: linear-gradient(135deg, #f4b9d3, #ba98d1 55%, #999cd1);
+    --shadow: 0 8px 24px rgba(168, 153, 209, .18);
+    --deco: .6;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh; background: var(--grad) fixed; color: var(--text);
+    font: 15px/1.5 ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, -apple-system, sans-serif;
+  }
+
+  /* floating decorations */
+  .deco { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .deco span {
+    position: absolute; opacity: var(--deco); user-select: none;
+    animation: float 7s ease-in-out infinite alternate;
+  }
+  .deco .p { color: var(--done); } .deco .u { color: var(--accent); } .deco .b { color: #a899d1; }
+  @keyframes float {
+    from { transform: translateY(0) rotate(-8deg); }
+    to   { transform: translateY(-18px) rotate(8deg); }
+  }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .deco span, .twinkle { animation: none !important; } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 24px 16px 40px; }
+  header { text-align: center; margin-bottom: 18px; }
+  h1 {
+    font-size: 26px; margin: 0 0 4px; letter-spacing: .01em;
+    background: linear-gradient(90deg, var(--done), var(--accent), var(--queue));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h1 .g { color: var(--done); -webkit-text-fill-color: var(--done); }
+  h1 .g2 { color: var(--queue); -webkit-text-fill-color: var(--queue); }
+  .twinkle { display: inline-block; animation: twinkle 2.4s ease-in-out infinite; }
+  .sub { color: var(--muted); margin: 0; font-size: 14px; }
+  .divider { color: var(--done); letter-spacing: .5em; font-size: 12px; margin: 8px 0 0; opacity: .8; }
+
+  .panel {
+    position: relative; background: var(--panel); border: 2px solid var(--border);
+    border-radius: 22px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .panel::after {
+    content: attr(data-deco); position: absolute; top: 10px; right: 14px;
+    font-size: 14px; color: var(--done); opacity: .7;
+  }
+  .panel h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--accent); margin: 0 0 10px; font-weight: 700;
+  }
+  .panel h2 .ic { color: var(--done); margin-right: 4px; }
+  .setup { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  select, input, button {
+    font: inherit; color: var(--text); background: var(--panel);
+    border: 2px solid var(--border); border-radius: 999px; padding: 6px 14px;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type=text] { font-family: ui-monospace, Menlo, monospace; font-size: 13px; width: min(340px, 80vw); }
+  input[type=number] { width: 70px; }
+  button { cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+  button:hover { border-color: var(--done); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(186, 152, 209, .3); }
+  button:active { transform: translateY(0); }
+  button.primary { background: var(--btn); color: var(--ink); border-color: transparent; font-weight: 700; }
+  .err { color: var(--bad-text); font-size: 13px; width: 100%; min-height: 1em; margin: 0; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .controls input[type=range] { flex: 1; min-width: 120px; padding: 0; border: none; accent-color: var(--done); }
+  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #f4d3e3, #e3d6f0, #d9dbf2); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #f4d3e3, #e3d6f0, #d9dbf2); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -5px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 2px 6px rgba(186, 152, 209, .45); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+
+  .msg { font-size: 15px; min-height: 3em; margin: 0; }
+  .msg b { font-weight: 700; color: #8d6aad; }
+  .result-ok { color: var(--done); font-weight: 700; }
+  .result-ok::before { content: "♡ "; }
+  .result-bad { color: var(--bad-text); font-weight: 700; }
+
+  pre.code {
+    margin: 0; background: var(--code-bg); border-radius: 14px; padding: 10px 0;
+    font: 13px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; border: 1px dashed var(--border);
+  }
+  .ln { display: block; padding: 0 12px; white-space: pre; border-left: 4px solid transparent; }
+  .ln .no { color: var(--muted); display: inline-block; width: 2.2em; user-select: none; }
+  .ln.on { background: var(--code-hl); border-left-color: var(--done); }
+  .ln.on .no::before { content: "♥"; color: var(--done); position: absolute; margin-left: -1.1em; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+  .chip {
+    font: 13px ui-monospace, Menlo, monospace; padding: 3px 10px; border-radius: 999px;
+    background: var(--queue-soft); border: 2px solid var(--queue); color: var(--text);
+  }
+  .chip.top { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+  .chip.top::before { content: "✦ "; color: var(--accent); }
+  .chip.done { background: var(--done-soft); border-color: var(--done); }
+  .chip.done::before { content: "♥ "; color: var(--done); }
+  .chip.popped { background: var(--accent-soft); border-color: var(--accent); }
+  .chip.skip { background: var(--bad-soft); border-color: var(--bad); text-decoration: line-through; }
+  .empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .label { font-size: 12px; color: var(--muted); min-width: 70px; font-weight: 600; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  footer .h { color: var(--done); }
+  svg { width: 100%; height: auto; display: block; max-height: 470px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; display: inline-block; }
+  .line { width: 18px; height: 0; border-top: 3px solid; display: inline-block; }
+  .counter { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 90px; }
+  .speed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .speed input { width: 90px; }
+  .total {
+    display: inline-block; font: 700 15px ui-monospace, Menlo, monospace; color: var(--ink);
+    padding: 4px 14px; border-radius: 999px; background: var(--done-soft); border: 2px solid var(--done);
+  }
+  .total::before { content: "♡ "; color: var(--done); }
+  input#points { width: min(420px, 80vw); }
+</style>
+</head>
+<body>
+<div class="deco" aria-hidden="true"><span class="p" style="top:4%;left:6%;font-size:22px;animation-delay:-0s">♡</span><span class="u" style="top:12%;left:88%;font-size:26px;animation-delay:-1.2s">✿</span><span class="b" style="top:30%;left:4%;font-size:30px;animation-delay:-2.1s">☁</span><span class="u" style="top:22%;left:94%;font-size:16px;animation-delay:-0.6s">✦</span><span class="p" style="top:48%;left:92%;font-size:18px;animation-delay:-1.8s">♥</span><span class="b" style="top:60%;left:3%;font-size:22px;animation-delay:-0.3s">⋆</span><span class="p" style="top:78%;left:7%;font-size:24px;animation-delay:-2.6s">✿</span><span class="u" style="top:88%;left:90%;font-size:20px;animation-delay:-1.1s">☆</span><span class="b" style="top:94%;left:40%;font-size:18px;animation-delay:-3s">♡</span><span class="p" style="top:8%;left:52%;font-size:16px;animation-delay:-2.2s">✧</span><span class="u" style="top:70%;left:96%;font-size:28px;animation-delay:-0.9s">☁</span><span class="u" style="top:40%;left:2%;font-size:14px;animation-delay:-1.5s">♥</span></div>
+<div class="wrap">
+  <header>
+    <h1><span class="g twinkle">✿</span> Min Cost to Connect All Points <span class="g2 twinkle">♡</span></h1>
+    <p class="sub">Watch Prim's algorithm from 1584-connect-points.py run one line at a time · ← → to step · space to play/pause</p>
+    <p class="divider" aria-hidden="true">♡ ✦ ☁ ✦ ♡</p>
+  </header>
+
+  <div class="panel setup" data-deco="✿">
+    <label class="field">Example
+      <select id="example"></select>
+    </label>
+    <label class="field">points
+      <input type="text" id="points">
+    </label>
+    <button class="primary" id="run">Run</button>
+    <p class="err" id="err"></p>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel" data-deco="☁ ✦">
+        <h2><span class="ic">♡</span>Points</h2>
+        <svg id="graph" viewBox="0 0 460 400" role="img" aria-label="Points on a grid"></svg>
+        <div class="legend">
+          <span><i class="dot" style="border-color:var(--edge)"></i>not reached</span>
+          <span><i class="dot" style="border-color:var(--queue);background:var(--queue-soft)"></i>has a pair in heap</span>
+          <span><i class="dot" style="border-color:var(--accent);background:var(--accent-soft)"></i>current point</span>
+          <span><i class="dot" style="border-color:var(--done);background:var(--done-soft)"></i>visited</span>
+          <span><i class="line" style="border-color:var(--done)"></i>chosen connection</span>
+          <span><i class="line" style="border-color:var(--accent);border-top-style:dashed"></i>distance being measured</span>
+        </div>
+        <div class="controls">
+          <button id="reset" title="Back to start">⏮</button>
+          <button id="prev" title="Previous step (←)">◀</button>
+          <button class="primary" id="play" title="Play / pause (space)">▶ Play</button>
+          <button id="next" title="Next step (→)">▶</button>
+          <button id="end" title="Jump to end">⏭</button>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="controls">
+          <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+          <label class="speed">speed <input type="range" id="speed" min="150" max="2000" step="50" value="900" style="direction:rtl"></label>
+        </div>
+      </div>
+      <div class="panel" data-deco="✧">
+        <h2><span class="ic">✦</span>What is happening</h2>
+        <p class="msg" id="msg"></p>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel" data-deco="⋆">
+        <h2><span class="ic">✿</span>Code</h2>
+        <pre class="code" id="code"></pre>
+      </div>
+      <div class="panel" data-deco="♡">
+        <h2><span class="ic">☁</span>State</h2>
+        <div class="row"><span class="label">total_cost</span><span class="total" id="total">0</span></div>
+        <div class="row" style="margin-top:10px"><span class="label">popped</span><div class="chips" id="popped"></div></div>
+        <div class="row" style="margin-top:8px"><span class="label">min_heap</span><div class="chips" id="heap"></div></div>
+        <p class="note">Pairs are (cost, point). min_heap[0] (outlined) is always the smallest, so it is popped next.</p>
+        <div class="row" style="margin-top:12px"><span class="label">visited</span><div class="chips" id="visited"></div></div>
+        <div class="row" style="margin-top:12px"><span class="label">connections</span><div class="chips" id="mst"></div></div>
+        <p class="note">The code only adds up the costs. The connections list is shown here so you can see which lines were chosen.</p>
+      </div>
+    </div>
+  </div>
+  <footer>made with <span class="h">♥</span> for LeetCode 1584</footer>
+</div>
+
+<script>
+const CODE = [
+  [7,  "  def _manhattan(self, p1, p2):"],
+  [8,  "    return abs(p1[0] - p2[0]) + abs(p1[1] - p2[1])"],
+  [9,  ""],
+  [10, "  def minCostConnectPoints(self, points):"],
+  [11, "    n = len(points)"],
+  [12, "    visited = set()"],
+  [13, "    min_heap = [(0, 0)]  # (cost, point_index)"],
+  [14, "    total_cost = 0"],
+  [15, ""],
+  [16, "    while len(visited) < n:"],
+  [17, "      cost, i = heapq.heappop(min_heap)"],
+  [18, ""],
+  [19, "      if i in visited:"],
+  [20, "        continue"],
+  [21, ""],
+  [22, "      visited.add(i)"],
+  [23, "      total_cost += cost"],
+  [24, ""],
+  [25, "      for j in range(n):"],
+  [26, "        if j not in visited:"],
+  [27, "          dist = self._manhattan(points[i], points[j])"],
+  [28, "          heapq.heappush(min_heap, (dist, j))"],
+  [29, ""],
+  [30, "    return total_cost"],
+];
+
+const EXAMPLES = [
+  { name: "Example 1", points: [[0,0],[2,2],[3,10],[5,2],[7,0]] },
+  { name: "Example 2", points: [[3,12],[-2,5],[-4,1]] },
+  { name: "Square", points: [[0,0],[0,4],[4,0],[4,4]] },
+  { name: "Points on a line", points: [[0,0],[1,0],[2,0],[5,0]] },
+  { name: "Scattered (7 points)", points: [[1,1],[3,8],[6,2],[9,7],[2,5],[8,0],[5,5]] },
+  { name: "One point", points: [[0,0]] },
+];
+
+/* ---------- heapq, same algorithm as Python's, so the list order matches ---------- */
+const lt = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+function siftdown(h, start, pos) {
+  const item = h[pos];
+  while (pos > start) {
+    const pp = (pos - 1) >> 1, parent = h[pp];
+    if (lt(item, parent)) { h[pos] = parent; pos = pp; continue; }
+    break;
+  }
+  h[pos] = item;
+}
+function siftup(h, pos) {
+  const end = h.length, start = pos, item = h[pos];
+  let child = 2 * pos + 1;
+  while (child < end) {
+    const r = child + 1;
+    if (r < end && !lt(h[child], h[r])) child = r;
+    h[pos] = h[child]; pos = child; child = 2 * pos + 1;
+  }
+  h[pos] = item;
+  siftdown(h, start, pos);
+}
+const heappush = (h, x) => { h.push(x); siftdown(h, 0, h.length - 1); };
+function heappop(h) {
+  const last = h.pop();
+  if (h.length) { const r = h[0]; h[0] = last; siftup(h, 0); return r; }
+  return last;
+}
+
+/* ---------- run the algorithm and record a snapshot per line ---------- */
+const manhattan = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
+const P = p => `(${p[0]}, ${p[1]})`;
+
+function simulate(points) {
+  const n = points.length;
+  const steps = [];
+  const visited = new Set();
+  const heap = [];              // entries: [cost, point, fromPoint]  (fromPoint is only for drawing)
+  const mst = [];               // [from, to, cost]
+  let total = 0;
+
+  const snap = (lines, msg, extra = {}) => steps.push({
+    lines, msg,
+    heap: heap.map(e => e.slice()),
+    visited: [...visited],
+    mst: mst.map(e => e.slice()),
+    total,
+    popped: null, current: null, cand: null, skip: false, done: false,
+    ...extra,
+  });
+
+  snap([10], `Call with <b>${n} point${n > 1 ? "s" : ""}</b>. Goal: connect every point using the smallest total Manhattan distance.`);
+  snap([11], `n = ${n}.`);
+  snap([12], `<b>visited</b> starts empty. It will hold the points that are already connected.`);
+  heap.push([0, 0, -1]);
+  snap([13], `Put <b>(0, 0)</b> in the heap: start at point 0. Joining the first point costs nothing.`);
+  snap([14], `total_cost = 0.`);
+
+  while (visited.size < n) {
+    snap([16], `${visited.size} of ${n} points are visited. Keep going.`);
+    const e = heappop(heap);
+    const [cost, i, from] = e;
+    const link = from >= 0 ? { a: from, b: i, kind: "pop" } : null;
+    snap([17], from < 0
+      ? `Pop <b>(0, 0)</b>: start with point 0.`
+      : `Pop the cheapest pair <b>(${cost}, ${i})</b>: point ${i} can join for ${cost}, through point ${from}.`,
+      { popped: e, current: i, cand: link });
+
+    if (visited.has(i)) {
+      snap([19, 20], `Point ${i} is already visited. A cheaper line already reached it, so this pair is <b>skipped</b>.`,
+        { popped: e, current: i, cand: link && { ...link, kind: "skip" }, skip: true });
+      continue;
+    }
+    snap([19], `Point ${i} is not visited yet.`, { popped: e, current: i, cand: link });
+    visited.add(i);
+    snap([22], `Add point ${i} to visited.`, { popped: e, current: i, cand: link });
+    total += cost;
+    if (from >= 0) mst.push([from, i, cost]);
+    snap([23], from < 0
+      ? `total_cost += 0. It stays 0.`
+      : `Connect point ${from} to point ${i}. total_cost += ${cost}, so it is now <b>${total}</b>.`,
+      { popped: e, current: i });
+
+    const rest = [...Array(n).keys()].filter(j => !visited.has(j));
+    if (!rest.length) {
+      snap([25, 26], `Every point is visited now. Nothing to push.`, { current: i });
+      continue;
+    }
+    snap([25, 26], `Go through the points that are not visited yet: ${rest.join(", ")}.`, { current: i });
+    for (const j of rest) {
+      const p = points[i], q = points[j];
+      const dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]), d = dx + dy;
+      heappush(heap, [d, j, i]);
+      snap([8, 27, 28],
+        `Distance from point ${i} ${P(p)} to point ${j} ${P(q)}: |${p[0]} − ${q[0]}| + |${p[1]} − ${q[1]}| = ${dx} + ${dy} = <b>${d}</b>. Push <b>(${d}, ${j})</b>.`,
+        { current: i, cand: { a: i, b: j, kind: "measure", d } });
+    }
+  }
+  snap([16], `All ${n} points are visited. The loop ends.`);
+  snap([30], `${n - 1} connection${n === 2 ? "" : "s"} join all ${n} point${n > 1 ? "s" : ""}. <span class="result-ok">Answer: ${total}</span>`, { done: true });
+  return steps;
+}
+
+/* ---------- drawing ---------- */
+const $ = id => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+const W = 460, H = 400, PAD = 46;
+let G = null, idx = 0, timer = null;
+
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function makeScale(points) {
+  let minX = Math.min(...points.map(p => p[0])), maxX = Math.max(...points.map(p => p[0]));
+  let minY = Math.min(...points.map(p => p[1])), maxY = Math.max(...points.map(p => p[1]));
+  if (maxX === minX) { minX -= 1; maxX += 1; }
+  if (maxY === minY) { minY -= 1; maxY += 1; }
+  const rx = maxX - minX, ry = maxY - minY;
+  const s = Math.min((W - 2 * PAD) / rx, (H - 2 * PAD) / ry);
+  const ox = (W - rx * s) / 2, oy = (H - ry * s) / 2;
+  return { minX, maxX, minY, maxY, X: x => ox + (x - minX) * s, Y: y => H - oy - (y - minY) * s };
+}
+
+function pill(svg, x, y, text, stroke) {
+  const w = 10 + 7.5 * String(text).length;
+  el("rect", { x: x - w / 2, y: y - 10, width: w, height: 19, rx: 9.5, fill: css("--panel"), stroke, "stroke-width": 1.5 }, svg);
+  el("text", { x, y: y + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: css("--ink"), "font-family": "ui-monospace, Menlo, monospace" }, svg, text);
+}
+
+function drawGraph(s) {
+  const svg = $("graph");
+  svg.innerHTML = "";
+  const { X, Y, minX, maxX, minY, maxY } = G.sc;
+  const pts = G.points;
+  const R = pts.length > 7 ? 14 : 17;
+  const xy = i => [X(pts[i][0]), Y(pts[i][1])];
+
+  // grid for small coordinate ranges
+  if (maxX - minX <= 24 && maxY - minY <= 24) {
+    for (let x = Math.ceil(minX); x <= maxX; x++)
+      el("line", { x1: X(x), y1: Y(minY), x2: X(x), y2: Y(maxY), stroke: css("--edge-faint"), "stroke-width": x === 0 ? 2 : 1 }, svg);
+    for (let y = Math.ceil(minY); y <= maxY; y++)
+      el("line", { x1: X(minX), y1: Y(y), x2: X(maxX), y2: Y(y), stroke: css("--edge-faint"), "stroke-width": y === 0 ? 2 : 1 }, svg);
+  }
+
+  // chosen connections
+  for (const [a, b, c] of s.mst) {
+    const [ax, ay] = xy(a), [bx, by] = xy(b);
+    el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: css("--done"), "stroke-width": 4, "stroke-linecap": "round" }, svg);
+  }
+
+  // the line being looked at
+  const c = s.cand;
+  if (c) {
+    const [ax, ay] = xy(c.a), [bx, by] = xy(c.b);
+    if (c.kind === "measure") {
+      el("path", { d: `M${ax},${ay} L${bx},${ay} L${bx},${by}`, fill: "none", stroke: css("--accent"), "stroke-width": 3, "stroke-dasharray": "6 5", "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+      el("circle", { cx: bx, cy: ay, r: 3.5, fill: css("--accent") }, svg);
+    } else {
+      const col = c.kind === "skip" ? css("--bad") : css("--accent");
+      el("line", { x1: ax, y1: ay, x2: bx, y2: by, stroke: col, "stroke-width": 5, "stroke-linecap": "round", "stroke-dasharray": c.kind === "skip" ? "3 7" : "" }, svg);
+    }
+  }
+
+  // cost labels (drawn after lines so they sit on top)
+  for (const [a, b, cost] of s.mst) {
+    const [ax, ay] = xy(a), [bx, by] = xy(b);
+    pill(svg, (ax + bx) / 2, (ay + by) / 2, cost, css("--done"));
+  }
+  if (c && c.kind === "measure") {
+    const [ax, ay] = xy(c.a), [bx, by] = xy(c.b);
+    pill(svg, bx, ay - (by > ay ? 16 : -16) , c.d, css("--accent"));
+  }
+
+  // points
+  const vis = new Set(s.visited);
+  const inHeap = new Set(s.heap.filter(e => !vis.has(e[1])).map(e => e[1]));
+  pts.forEach((p, i) => {
+    const [x, y] = xy(i);
+    let stroke = css("--edge"), fill = css("--panel"), sw = 2.5;
+    if (inHeap.has(i)) { stroke = css("--queue"); fill = css("--queue-soft"); }
+    if (vis.has(i)) { stroke = css("--done"); fill = css("--done-soft"); }
+    if (s.current === i) { stroke = css("--accent"); fill = css("--accent-soft"); sw = 4; }
+    if (i === 0) el("circle", { cx: x, cy: y, r: R + 6, fill: "none", stroke: css("--accent"), "stroke-width": 1.5, "stroke-dasharray": "1 4", "stroke-linecap": "round" }, svg);
+    el("circle", { cx: x, cy: y, r: R, fill, stroke, "stroke-width": sw }, svg);
+    el("text", { x, y: y + 5, "text-anchor": "middle", "font-size": R > 15 ? 14 : 12, "font-weight": 700, fill: css("--ink") }, svg, i);
+    el("text", { x, y: y + R + 14, "text-anchor": "middle", "font-size": 10.5, "font-weight": 600, fill: css("--muted"), stroke: css("--panel"), "stroke-width": 4, "paint-order": "stroke", "stroke-linejoin": "round", "font-family": "ui-monospace, Menlo, monospace" }, svg, P(p));
+    if (vis.has(i)) el("text", { x: x + R - 1, y: y - R + 6, "text-anchor": "middle", "font-size": 13, fill: css("--done") }, svg, "♥");
+    if (s.current === i) el("text", { x: x - R - 2, y: y - R + 6, "text-anchor": "middle", "font-size": 15, fill: css("--accent") }, svg, "✦");
+  });
+  if (s.done) el("text", { x: W / 2, y: 22, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: css("--done") }, svg, `♛ total cost ${s.total} ♛`);
+}
+
+function chip(text, cls) {
+  const c = document.createElement("span");
+  c.className = "chip " + (cls || "");
+  c.textContent = text;
+  return c;
+}
+function fill(id, items, emptyText) {
+  const box = $(id); box.innerHTML = "";
+  if (!items.length) { box.innerHTML = `<span class="empty">${emptyText}</span>`; return; }
+  items.forEach(([t, cls]) => box.appendChild(chip(t, cls)));
+}
+
+function render() {
+  const s = G.steps[idx];
+  $("counter").textContent = `step ${idx + 1} / ${G.steps.length}`;
+  $("scrub").value = idx;
+  $("msg").innerHTML = s.msg;
+  $("total").textContent = s.total;
+  document.querySelectorAll(".ln").forEach(l => l.classList.toggle("on", s.lines.includes(+l.dataset.line)));
+
+  fill("popped", s.popped ? [[`(${s.popped[0]}, ${s.popped[1]})`, s.skip ? "skip" : "popped"]] : [], "—");
+  fill("heap", s.heap.map((e, j) => [`(${e[0]}, ${e[1]})`, j === 0 ? "top" : ""]), "empty");
+  fill("visited", s.visited.map(v => [String(v), "done"]), "set()");
+  fill("mst", s.mst.map(([a, b, c]) => [`${a}–${b}: ${c}`, "done"]), "none yet");
+  drawGraph(s);
+}
+
+function go(i) { idx = Math.max(0, Math.min(G.steps.length - 1, i)); render(); }
+function stop() { clearInterval(timer); timer = null; $("play").textContent = "▶ Play"; }
+function play() {
+  if (idx >= G.steps.length - 1) go(0);
+  $("play").textContent = "⏸ Pause";
+  timer = setInterval(() => { if (idx >= G.steps.length - 1) stop(); else go(idx + 1); }, +$("speed").value);
+}
+
+function load(points) {
+  stop();
+  G = { points, sc: makeScale(points), steps: simulate(points) };
+  $("scrub").max = G.steps.length - 1;
+  go(0);
+}
+
+function readInputs() {
+  const err = $("err"); err.textContent = "";
+  let pts;
+  try { pts = JSON.parse($("points").value); } catch { err.textContent = "points must look like [[0,0],[2,2],[3,10]]"; return null; }
+  if (!Array.isArray(pts) || pts.length < 1 || pts.length > 10) { err.textContent = "Use between 1 and 10 points here."; return null; }
+  for (const p of pts) {
+    if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isInteger)) { err.textContent = "Each point must be [x, y] with whole numbers."; return null; }
+    if (p.some(v => Math.abs(v) > 1e6)) { err.textContent = "Coordinates must be between -1000000 and 1000000."; return null; }
+  }
+  const seen = new Set(pts.map(p => p.join(",")));
+  if (seen.size !== pts.length) { err.textContent = "All points must be different."; return null; }
+  return pts;
+}
+
+/* ---------- wire up ---------- */
+$("code").innerHTML = CODE.map(([no, txt]) =>
+  `<span class="ln" data-line="${no}"><span class="no">${no}</span>${txt.replace(/</g, "&lt;")}</span>`).join("");
+
+EXAMPLES.forEach((ex, i) => {
+  const o = document.createElement("option");
+  o.value = i; o.textContent = ex.name;
+  $("example").appendChild(o);
+});
+$("example").addEventListener("change", () => {
+  const ex = EXAMPLES[+$("example").value];
+  $("points").value = JSON.stringify(ex.points);
+  $("err").textContent = "";
+  load(ex.points);
+});
+$("run").addEventListener("click", () => { const v = readInputs(); if (v) load(v); });
+$("points").addEventListener("keydown", e => { if (e.key === "Enter") $("run").click(); });
+
+$("prev").addEventListener("click", () => { stop(); go(idx - 1); });
+$("next").addEventListener("click", () => { stop(); go(idx + 1); });
+$("reset").addEventListener("click", () => { stop(); go(0); });
+$("end").addEventListener("click", () => { stop(); go(G.steps.length - 1); });
+$("play").addEventListener("click", () => (timer ? stop() : play()));
+$("scrub").addEventListener("input", e => { stop(); go(+e.target.value); });
+$("speed").addEventListener("input", () => { if (timer) { stop(); play(); } });
+
+document.addEventListener("keydown", e => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) && e.target.type !== "range") return;
+  if (e.key === "ArrowRight") { e.preventDefault(); stop(); go(idx + 1); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); stop(); go(idx - 1); }
+  else if (e.key === " ") { e.preventDefault(); timer ? stop() : play(); }
+});
+
+$("points").value = JSON.stringify(EXAMPLES[0].points);
+load(EXAMPLES[0].points);
+</script>
+</body>
+</html>
